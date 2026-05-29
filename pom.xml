@@ -8,16 +8,17 @@
         飞书登录 + JWT + 三角色 RBAC 的可复用 Spring Boot Starter。
         从 LightFlow(backend-lite) 抽出来,给公司内其它 Spring Boot 系统复用同一套认证授权。
 
-        分发方式:走 git 依赖(jitpack)。其它项目这样用——
-          1) 在 pom 加 jitpack 仓库:
-             <repository><id>jitpack.io</id><url>https://jitpack.io</url></repository>
-          2) 加依赖(版本写 git tag 或 commit):
+        源码仓库:https://gitee.com/czhang31795/auth-starter.git
+        分发方式:jitpack 不支持 gitee,所以走「克隆 + 本地安装」。其它项目这样用——
+          1) git clone https://gitee.com/czhang31795/auth-starter.git
+             cd auth-starter && mvn -DskipTests install
+          2) 在自己 pom 加依赖:
              <dependency>
-               <groupId>com.github.你的github用户名</groupId>
+               <groupId>com.xy</groupId>
                <artifactId>feishu-auth-spring-boot-starter</artifactId>
-               <version>v0.0.1</version>
+               <version>0.0.1-SNAPSHOT</version>
              </dependency>
-        或本地 `mvn install` 后用 com.xy:feishu-auth-spring-boot-starter:0.0.1-SNAPSHOT。
+        (以后若镜像到 GitHub,可改走 jitpack 的 com.github.&lt;用户名&gt; 坐标。)
 
         注意:不继承 spring-boot-starter-parent(库不该绑定应用的 parent),
         而是用 dependencyManagement 导入 spring-boot-dependencies BOM 统一版本。

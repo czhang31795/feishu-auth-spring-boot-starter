@@ -44,24 +44,17 @@ Spring Boot 系统复用同一套「认证 + 鉴权」。
 
 ### 1. 加依赖
 
-走 jitpack(git 依赖):
+源码仓库:https://gitee.com/czhang31795/auth-starter.git
+(jitpack 不支持 gitee.com,所以走「克隆 + 本地安装」分发。)
 
-```xml
-<repositories>
-  <repository>
-    <id>jitpack.io</id>
-    <url>https://jitpack.io</url>
-  </repository>
-</repositories>
+先把 starter 装进本地 Maven 仓:
 
-<dependency>
-  <groupId>com.github.你的github用户名</groupId>
-  <artifactId>feishu-auth-spring-boot-starter</artifactId>
-  <version>v0.0.1</version> <!-- git tag 或 commit -->
-</dependency>
+```bash
+git clone https://gitee.com/czhang31795/auth-starter.git
+cd auth-starter && mvn -DskipTests install
 ```
 
-或本地 `mvn install` 后:
+再在自己项目的 pom 里加依赖:
 
 ```xml
 <dependency>
@@ -70,6 +63,8 @@ Spring Boot 系统复用同一套「认证 + 鉴权」。
   <version>0.0.1-SNAPSHOT</version>
 </dependency>
 ```
+
+> 以后若镜像一份到 GitHub,可改走 jitpack 的 `com.github.<用户名>` 坐标,免去手动 install。
 
 ### 2. 配 application.yml
 
