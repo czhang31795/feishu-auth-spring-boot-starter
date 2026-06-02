@@ -12,6 +12,7 @@ import com.lightflow.auth.security.SecurityContextCurrentUserAccessor;
 import com.lightflow.auth.service.AuthService;
 import com.lightflow.auth.service.AuthServiceImpl;
 import com.lightflow.auth.user.DefaultUserProfileProvider;
+import com.lightflow.auth.user.UserAttributeProvider;
 import com.lightflow.auth.user.UserProfileProvider;
 import com.lightflow.auth.web.AuthController;
 import com.lightflow.auth.web.FeishuAuthorizeController;
@@ -90,10 +91,12 @@ public class AuthAutoConfiguration {
             FeishuAuthClient feishuAuthClient,
             UserProfileProvider userProfileProvider,
             ObjectProvider<AuthorityProvider> authorityProviderProvider,
+            ObjectProvider<UserAttributeProvider> userAttributeProviderProvider,
             JwtUtils jwtUtils,
             CurrentUserAccessor currentUserAccessor) {
         return new AuthServiceImpl(
-                feishuAuthClient, userProfileProvider, authorityProviderProvider, jwtUtils, currentUserAccessor);
+                feishuAuthClient, userProfileProvider, authorityProviderProvider,
+                userAttributeProviderProvider, jwtUtils, currentUserAccessor);
     }
 
     // ---------------------------------------------------------------- Web 层

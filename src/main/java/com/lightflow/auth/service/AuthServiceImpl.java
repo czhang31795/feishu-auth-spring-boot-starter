@@ -9,12 +9,14 @@ import com.lightflow.auth.jwt.JwtUtils;
 import com.lightflow.auth.security.AuthenticatedUser;
 import com.lightflow.auth.security.CurrentUserAccessor;
 import com.lightflow.auth.user.AppUser;
+import com.lightflow.auth.user.UserAttributeProvider;
 import com.lightflow.auth.user.UserProfileProvider;
 import com.lightflow.auth.web.UserInfoResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,6 +39,7 @@ public class AuthServiceImpl implements AuthService {
     private final FeishuAuthClient feishuAuthClient;
     private final UserProfileProvider userProfileProvider;
     private final ObjectProvider<AuthorityProvider> authorityProviderProvider;
+    private final ObjectProvider<UserAttributeProvider> userAttributeProviderProvider;
     private final JwtUtils jwtUtils;
     private final CurrentUserAccessor currentUserAccessor;
 
@@ -44,11 +47,13 @@ public class AuthServiceImpl implements AuthService {
             FeishuAuthClient feishuAuthClient,
             UserProfileProvider userProfileProvider,
             ObjectProvider<AuthorityProvider> authorityProviderProvider,
+            ObjectProvider<UserAttributeProvider> userAttributeProviderProvider,
             JwtUtils jwtUtils,
             CurrentUserAccessor currentUserAccessor) {
         this.feishuAuthClient = feishuAuthClient;
         this.userProfileProvider = userProfileProvider;
         this.authorityProviderProvider = authorityProviderProvider;
+        this.userAttributeProviderProvider = userAttributeProviderProvider;
         this.jwtUtils = jwtUtils;
         this.currentUserAccessor = currentUserAccessor;
     }
@@ -84,7 +89,22 @@ public class AuthServiceImpl implements AuthService {
                 log.warn("getFsInfo 实时解析角色失败,回退到 token 内角色: unionId={}", unionId, ex);
             }
         }
-        return UserInfoResponse.fromCurrentUser(currentUser, roleLevel);
+        // 有 UserAttributeProvider 时附带业务属性(科室等)下发,供前端 UI 门控;无 Provider/失败则不带。
+        Map<String, Object> attributes = resolveAttributes(unionId);
+        return UserInfoResponse.fromCurrentUser(currentUser, roleLevel, attributes);
+    }
+
+    private Map<String, Object> resolveAttributes(String unionId) {
+        UserAttributeProvider provider = userAttributeProviderProvider.getIfAvailable();
+        if (provider == null || unionId == null || unionId.isBlank()) {
+            return null;
+        }
+        try {
+            return provider.attributesByUnionId(unionId);
+        } catch (RuntimeException ex) {
+            log.warn("getFsInfo 解析用户附加属性失败,忽略: unionId={}", unionId, ex);
+            return null;
+        }
     }
 
     @Override

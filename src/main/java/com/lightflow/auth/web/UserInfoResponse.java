@@ -2,6 +2,8 @@ package com.lightflow.auth.web;
 
 import com.lightflow.auth.security.AuthenticatedUser;
 
+import java.util.Map;
+
 /**
  * 当前登录用户信息的对外响应 DTO(库的稳定契约)。
  *
@@ -20,12 +22,23 @@ public class UserInfoResponse {
     private String employeeNo;
     private Boolean isExist;
     private Integer roleLevel;
+    /** 业务附加属性(科室等),由 UserAttributeProvider 解析下发;无 Provider 时为 null。 */
+    private Map<String, Object> attributes;
 
     /**
      * 用当前登录用户(JWT 过滤器从 token 还原后放进 SecurityContext 的那个)拼响应。
      * token 里已带姓名/头像/工号,getFsInfo 不必再回查身份源即可返回稳定结果。
      */
     public static UserInfoResponse fromCurrentUser(AuthenticatedUser user, Integer roleLevel) {
+        return fromCurrentUser(user, roleLevel, null);
+    }
+
+    /**
+     * 带附加属性的重载:attributes 由 UserAttributeProvider 解析(科室等业务属性),原样下发;
+     * 为 null 时不带(向后兼容)。
+     */
+    public static UserInfoResponse fromCurrentUser(
+            AuthenticatedUser user, Integer roleLevel, Map<String, Object> attributes) {
         UserInfoResponse response = new UserInfoResponse();
         Long uid = user.getUserId();
         response.setId(uid);
@@ -36,6 +49,7 @@ public class UserInfoResponse {
         response.setEmployeeNo(user.getUserName());
         response.setIsExist(Boolean.TRUE);
         response.setRoleLevel(roleLevel == null ? 0 : roleLevel);
+        response.setAttributes(attributes);
         return response;
     }
 
@@ -101,5 +115,13 @@ public class UserInfoResponse {
 
     public void setRoleLevel(Integer roleLevel) {
         this.roleLevel = roleLevel;
+    }
+
+    public Map<String, Object> getAttributes() {
+        return attributes;
+    }
+
+    public void setAttributes(Map<String, Object> attributes) {
+        this.attributes = attributes;
     }
 }
