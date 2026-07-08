@@ -8,26 +8,33 @@
         飞书登录 + JWT + 三角色 RBAC 的可复用 Spring Boot Starter。
         从 LightFlow(backend-lite) 抽出来,给公司内其它 Spring Boot 系统复用同一套认证授权。
 
-        源码仓库:https://gitee.com/czhang31795/auth-starter.git
-        分发方式:jitpack 不支持 gitee,所以走「克隆 + 本地安装」。其它项目这样用——
-          1) git clone https://gitee.com/czhang31795/auth-starter.git
-             cd auth-starter && mvn -DskipTests install
-          2) 在自己 pom 加依赖:
-             <dependency>
-               <groupId>com.xy</groupId>
-               <artifactId>feishu-auth-spring-boot-starter</artifactId>
-               <version>0.0.1-SNAPSHOT</version>
-             </dependency>
-        (以后若镜像到 GitHub,可改走 jitpack 的 com.github.&lt;用户名&gt; 坐标。)
+        推荐发布方式:把本目录作为独立 GitHub 仓库,打 tag 后通过 JitPack 安装。
+        POM 内保留公司内部坐标 com.xy;JitPack 消费坐标按 GitHub 仓库生成:
+        com.github.<github-owner>:feishu-auth-spring-boot-starter:<tag>。
 
         注意:不继承 spring-boot-starter-parent(库不该绑定应用的 parent),
         而是用 dependencyManagement 导入 spring-boot-dependencies BOM 统一版本。
     -->
     <groupId>com.xy</groupId>
     <artifactId>feishu-auth-spring-boot-starter</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>0.1.0</version>
     <name>feishu-auth-spring-boot-starter</name>
     <description>飞书登录 + JWT + 三角色 RBAC 的可复用 Spring Boot Starter</description>
+    <url>https://github.com/czhang31795/feishu-auth-spring-boot-starter</url>
+
+    <licenses>
+        <license>
+            <name>Proprietary</name>
+            <url>UNLICENSED</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <scm>
+        <connection>scm:git:https://github.com/czhang31795/feishu-auth-spring-boot-starter.git</connection>
+        <developerConnection>scm:git:https://github.com/czhang31795/feishu-auth-spring-boot-starter.git</developerConnection>
+        <url>https://github.com/czhang31795/feishu-auth-spring-boot-starter</url>
+    </scm>
 
     <properties>
         <java.version>17</java.version>
@@ -102,4 +109,24 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- 给 JitPack / IDE 生成 sources jar,新系统看源码和 JavaDoc 会舒服一些。 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-source-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>attach-sources</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

@@ -3,89 +3,99 @@
 飞书登录 + JWT + 三角色 RBAC 的可复用 Spring Boot Starter。从 LightFlow 抽出来,给公司内其它
 Spring Boot 系统复用同一套「认证 + 鉴权」。
 
-加上依赖、配好飞书 appId/secret、在自己的 `SecurityConfig` 里挂一个过滤器,就能跑通飞书登录。
-用户体系、权限模型用接口暴露成可插拔扩展点,各系统按需替换。
+新系统最少只需要做三件事:
 
-- groupId / artifactId:`com.xy` / `feishu-auth-spring-boot-starter`
-- 包名:`com.lightflow.auth.*`
-- 配置前缀:`app.auth.*`(JWT 在 `app.auth.jwt`,飞书在 `app.auth.feishu`)
+1. 通过 GitHub/JitPack 安装这个 starter。
+2. 配自己的飞书 `app-id` / `app-secret` / `redirect-uri` 和 JWT 密钥。
+3. 在自己的 `SecurityConfig` 里挂上 `JwtAuthenticationFilter`。
 
----
+用户体系、权限模型用接口暴露成可插拔扩展点。简单内部工具可以先用默认实现直接跑通;生产系统建议实现
+`UserProfileProvider` 和 `AuthorityProvider` 接自己的用户表与角色表。
 
-## 一、提供了什么
+## 发布到 GitHub
 
-**自动注册的 Bean(全部 `@ConditionalOnMissingBean`,给同类型 Bean 即覆盖):**
+推荐把本目录作为独立 GitHub 仓库发布,仓库名建议:
 
-| Bean | 作用 |
-| --- | --- |
-| `JwtUtils` | JWT 签发 / 解析 |
-| `CurrentUserAccessor` | 业务层读「当前登录用户」,不直接碰 SecurityContext |
-| `JwtAuthenticationFilter` | 从请求头取 Bearer token → 还原用户 → 放进 SecurityContext |
-| `FeishuAuthClient` | 飞书 code → 用户资料(默认 `RestFeishuAuthClient`,真实 HTTP) |
-| `UserProfileProvider` | unionId → 系统用户主体(默认 `DefaultUserProfileProvider`,信任飞书资料) |
-| `AuthService` | 登录编排 |
-| `AuthController` / `FeishuAuthorizeController` | 登录相关 HTTP 入口(仅 Web 应用) |
-
-**开箱即用的 HTTP 接口:**
-
-| 方法 | 路径 | 说明 | 返回 |
-| --- | --- | --- | --- |
-| GET | `/fs/get_authorizeUrl_v1` | 拿飞书授权跳转地址 | `ApiResponse<String>` |
-| POST | `/fsLogin?code=xxx` | 飞书授权码登录,返回 token | `FsLoginResponse` |
-| GET | `/getFsInfo` | 当前登录用户信息 | `ApiResponse<UserInfoResponse>` |
-| POST | `/dev/switchUserByUnionId` | 按 unionId 切号(dev 放行 / 否则仅超管) | `FsLoginResponse` |
-
-> 本 starter **只注册 Bean,不替你配置 `SecurityFilterChain`**——放行哪些路径、过滤器挂载顺序各系统差异
-> 太大。你需要在自己的 `SecurityConfig` 里把 `JwtAuthenticationFilter` 加到链上(见下文)。
-
----
-
-## 二、快速开始
-
-### 1. 加依赖
-
-源码仓库:https://gitee.com/czhang31795/auth-starter.git
-(jitpack 不支持 gitee.com,所以走「克隆 + 本地安装」分发。)
-
-先把 starter 装进本地 Maven 仓:
-
-```bash
-git clone https://gitee.com/czhang31795/auth-starter.git
-cd auth-starter && mvn -DskipTests install
+```text
+feishu-auth-spring-boot-starter
 ```
 
-再在自己项目的 pom 里加依赖:
+JitPack 要求仓库根目录能直接构建 Maven 项目,所以不要把整个 LightFlow 大仓直接丢给 JitPack。最佳做法是:
+
+```bash
+git remote set-url origin https://github.com/<github-owner>/feishu-auth-spring-boot-starter.git
+git push -u origin HEAD
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+如果 GitHub owner 不是 `czhang31795`,同步改一下 `pom.xml` 里的 `url` / `scm` 元信息即可。依赖坐标以
+JitPack 生成的 GitHub 坐标为准。
+
+## 新系统安装
+
+在新系统的 `pom.xml` 加 JitPack 仓库:
+
+```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+```
+
+再加依赖:
 
 ```xml
 <dependency>
-  <groupId>com.xy</groupId>
+  <groupId>com.github.<github-owner></groupId>
   <artifactId>feishu-auth-spring-boot-starter</artifactId>
-  <version>0.0.1-SNAPSHOT</version>
+  <version>v0.1.0</version>
 </dependency>
 ```
 
-> 以后若镜像一份到 GitHub,可改走 jitpack 的 `com.github.<用户名>` 坐标,免去手动 install。
+如果包是私有仓库,也可以用 GitHub Packages,但 Maven 拉取通常需要配置 PAT。公开 GitHub 仓库 + JitPack
+是目前最省心的安装方式。
 
-### 2. 配 application.yml
+## 新系统配置
+
+`application.yml`:
 
 ```yaml
 app:
   auth:
     jwt:
-      secret: 换成足够长的随机串-各环境保持一致-至少32字节   # 生产务必覆盖
+      # 生产不要写死在仓库里,建议走环境变量或配置中心。
+      secret: ${APP_AUTH_JWT_SECRET}
       expire-minutes: 120
     feishu:
-      app-id: cli_xxxxxxxx
-      app-secret: xxxxxxxx
-      redirect-uri: https://你的前端域名/   # 飞书后台配的回调地址
+      app-id: ${FEISHU_APP_ID}
+      app-secret: ${FEISHU_APP_SECRET}
+      # 飞书后台配置的 OAuth 回调地址,通常是前端登录页或前端根地址。
+      redirect-uri: ${FEISHU_REDIRECT_URI}
 ```
 
-### 3. 在自己的 SecurityConfig 里挂过滤器(必做)
+本 starter 的配置前缀固定为:
 
-把库提供的 `JwtAuthenticationFilter` 注入进来,加到 `UsernamePasswordAuthenticationFilter` 之前,
-并放行登录相关路径:
+- `app.auth.jwt.*`
+- `app.auth.feishu.*`
+
+## SecurityConfig
+
+本 starter 只注册认证相关 Bean,不替业务系统配置 `SecurityFilterChain`。每个系统需要自己决定哪些路径放行,
+并把 `JwtAuthenticationFilter` 加到 `UsernamePasswordAuthenticationFilter` 前面。
 
 ```java
+import com.lightflow.auth.security.JwtAuthenticationFilter;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -96,9 +106,8 @@ public class SecurityConfig {
             JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // 登录前要能匿名访问的入口
                         .requestMatchers("/fs/**", "/fsLogin", "/dev/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
@@ -107,83 +116,52 @@ public class SecurityConfig {
 }
 ```
 
-> `JwtAuthenticationFilter` 解析失败(token 非法/过期)时**不会抛异常打断请求**,只是不往
-> SecurityContext 放用户;后续 `anyRequest().authenticated()` 会拒掉,由你的
-> `AuthenticationEntryPoint` 统一返回 401。
+登录链路:
 
-这样就跑通了:前端调 `/fs/get_authorizeUrl_v1` 跳飞书 → 回调拿 code → `/fsLogin` 换 token →
-之后带 `Authorization: Bearer <token>` 访问业务接口。
-
----
-
-## 三、配置项参考
-
-### `app.auth.jwt.*`
-
-| 键 | 默认值 | 说明 |
-| --- | --- | --- |
-| `secret` | (中性占位串) | HMAC 密钥,**生产务必覆盖**,各环境一致 |
-| `header-name` | `Authorization` | token 所在请求头 |
-| `token-prefix` | `Bearer` | token 前缀 |
-| `issuer` | `feishu-auth-starter` | 签发者,排查用 |
-| `expire-minutes` | `120` | token 有效期(分钟) |
-
-### `app.auth.feishu.*`
-
-| 键 | 默认值 | 说明 |
-| --- | --- | --- |
-| `app-id` / `app-secret` | `replace-me` | 飞书自建应用凭证 |
-| `redirect-uri` | `http://127.0.0.1:5173` | OAuth 回调地址 |
-| `base-url` | `https://open.feishu.cn/open-apis` | 飞书开放平台前缀 |
-| `authorize-path` | `/authen/v1/index` | 授权页路径 |
-| `tenant-access-token-path` | `/auth/v3/tenant_access_token/internal` | 取 tenant_access_token |
-| `oidc-access-token-path` | `/authen/v1/oidc/access_token` | code 换 user access_token |
-| `user-info-path` | `/authen/v1/user_info` | 拉用户资料 |
-
----
-
-## 四、三个扩展点
-
-库把「与具体系统耦合的三件事」抽成了接口。不提供时各有默认实现,能跑通最简飞书登录;
-要接自己的用户/权限体系时,注册同类型 Bean 覆盖即可。
-
-### 1. `AuthorityProvider`(权限源,最常替换)
-
-`unionId → 角色等级 + 权限码`。**不提供时**:`JwtAuthenticationFilter` 信任 token 内签发时的权限,
-登录按普通用户(roleLevel=0)签发。提供后,每个请求会用它实时刷新权限(改了角色不必等 token 过期)。
-
-```java
-@Component
-public class MyAuthorityProvider implements AuthorityProvider {
-
-    private final MyRoleMapper roleMapper; // 你自己的角色表
-
-    public MyAuthorityProvider(MyRoleMapper roleMapper) {
-        this.roleMapper = roleMapper;
-    }
-
-    @Override
-    public AuthorityResolution resolveByUnionId(String unionId) {
-        int roleLevel = roleMapper.maxRoleLevel(unionId); // 0 普通 / 1 管理员 / 2 超管
-        Set<String> permissions = new LinkedHashSet<>();
-        permissions.add("process:definition:read");
-        if (roleLevel >= 1) permissions.add("process:definition:write");
-        if (roleLevel >= 2) permissions.add("system:rbac:manage");
-        return new AuthorityResolution(roleLevel, permissions);
-    }
-}
+```text
+前端请求 /fs/get_authorizeUrl_v1
+  -> 跳飞书授权页
+  -> 飞书回调带 code
+  -> 前端 POST /fsLogin?code=xxx
+  -> 后端返回 JWT
+  -> 后续请求带 Authorization: Bearer <token>
 ```
 
-> 这个接口会在**每个带 token 的请求**里被调用,实现请尽量轻量(必要时自己加缓存)。
-> roleLevel 与默认角色的约定:`>=2 → ROLE_SUPER_ADMIN`,`==1 → ROLE_ADMIN`,其它 `ROLE_USER`
-> (由 `AuthenticatedUser.of` 自动补)。
+## 自动注册的 Bean
 
-### 2. `UserProfileProvider`(身份源)
+全部默认 Bean 都是 `@ConditionalOnMissingBean`,业务系统注册同类型 Bean 即可覆盖。
 
-`unionId(+登录时的飞书资料) → 系统用户主体 AppUser`。**默认实现**直接信任飞书返回的资料(开箱即用);
-要校验「用户是否登记/在职」或返回系统内 userId,就实现自己的:
+| Bean | 作用 |
+| --- | --- |
+| `JwtUtils` | JWT 签发 / 解析 |
+| `CurrentUserAccessor` | 业务层读取当前登录用户 |
+| `JwtAuthenticationFilter` | 从请求头取 Bearer token,还原用户到 SecurityContext |
+| `FeishuAuthClient` | 飞书 code 换用户资料,默认 `RestFeishuAuthClient` |
+| `UserProfileProvider` | unionId 解析成系统用户主体 |
+| `AuthService` | 登录编排 |
+| `AuthController` / `FeishuAuthorizeController` | 登录 HTTP 入口 |
+
+## HTTP 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/fs/get_authorizeUrl_v1` | 返回飞书授权地址 |
+| POST | `/fsLogin?code=xxx` | 飞书授权码登录,返回 token |
+| GET | `/getFsInfo` | 当前登录用户信息 |
+| POST | `/dev/switchUserByUnionId` | 按 unionId 切号,dev profile 放行,其它 profile 仅超管 |
+
+## 生产系统扩展点
+
+### `UserProfileProvider`
+
+默认实现会直接信任飞书返回的用户资料。生产系统通常要接自己的用户表,校验用户是否存在、是否在职。
 
 ```java
+import com.lightflow.auth.feishu.FeishuUserProfile;
+import com.lightflow.auth.user.AppUser;
+import com.lightflow.auth.user.UserProfileProvider;
+import org.springframework.stereotype.Component;
+
 @Component
 public class MyUserProfileProvider implements UserProfileProvider {
 
@@ -195,70 +173,162 @@ public class MyUserProfileProvider implements UserProfileProvider {
 
     @Override
     public AppUser resolve(String unionId, FeishuUserProfile feishuProfile) {
-        MyUser u = userMapper.selectActiveByUnionId(unionId);
-        if (u == null) {
-            return null; // 返回 null → 上层抛「用户未登记或已离职」拒绝登录
+        MyUser user = userMapper.selectActiveByUnionId(unionId);
+        if (user == null) {
+            return null;
         }
-        return new AppUser(u.getId(), u.getEmployeeNo(), u.getName(), unionId, u.getAvatar(), u.getEmployeeNo());
+        return new AppUser(
+                user.getId(),
+                user.getEmployeeNo(),
+                user.getName(),
+                unionId,
+                user.getAvatar(),
+                user.getEmployeeNo());
     }
 }
 ```
 
-> `feishuProfile` 在飞书登录链路里非空;按 unionId 切号(`/dev/switchUserByUnionId`)时为 null。
+返回 `null` 表示拒绝登录,上层会抛 `AuthenticationFailedException`。
 
-### 3. `FeishuAuthClient`(飞书调用,一般不用换)
+### `AuthorityProvider`
 
-`code → FeishuUserProfile`。默认 `RestFeishuAuthClient` 走标准两步(tenant_access_token →
-code 换 user access_token → user_info)。只有对接特殊飞书链路时才需要自定义。
-
----
-
-## 五、读取当前登录用户
-
-业务代码注入 `CurrentUserAccessor`,不要直接碰 `SecurityContextHolder`:
+用于把 `unionId` 解析成角色等级与权限码。提供后,JWT 过滤器会在每个请求中实时刷新权限。
 
 ```java
+import com.lightflow.auth.authority.AuthorityProvider;
+import com.lightflow.auth.authority.AuthorityResolution;
+import org.springframework.stereotype.Component;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+@Component
+public class MyAuthorityProvider implements AuthorityProvider {
+
+    private final MyRoleMapper roleMapper;
+
+    public MyAuthorityProvider(MyRoleMapper roleMapper) {
+        this.roleMapper = roleMapper;
+    }
+
+    @Override
+    public AuthorityResolution resolveByUnionId(String unionId) {
+        int roleLevel = roleMapper.maxRoleLevel(unionId);
+        Set<String> permissions = new LinkedHashSet<>();
+        permissions.add("process:definition:read");
+        if (roleLevel >= 1) {
+            permissions.add("process:definition:write");
+        }
+        if (roleLevel >= 2) {
+            permissions.add("system:rbac:manage");
+        }
+        return new AuthorityResolution(roleLevel, permissions);
+    }
+}
+```
+
+默认角色约定:
+
+| `roleLevel` | 自动补充角色 |
+| --- | --- |
+| `0` | `ROLE_USER` |
+| `1` | `ROLE_ADMIN` |
+| `>=2` | `ROLE_SUPER_ADMIN` |
+
+### `UserAttributeProvider`
+
+可选扩展点。`/getFsInfo` 会把它返回的 Map 放进 `UserInfoResponse.attributes`,适合给前端做科室、岗位等
+UI 门控。
+
+```java
+import com.lightflow.auth.user.UserAttributeProvider;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+@Component
+public class MyUserAttributeProvider implements UserAttributeProvider {
+
+    @Override
+    public Map<String, Object> attributesByUnionId(String unionId) {
+        return Map.of("department", "光学室");
+    }
+}
+```
+
+## 业务代码读取当前用户
+
+```java
+import com.lightflow.auth.security.AuthenticatedUser;
+import com.lightflow.auth.security.CurrentUserAccessor;
+import org.springframework.stereotype.Service;
+
 @Service
 public class MyService {
 
-    private final CurrentUserAccessor currentUser;
+    private final CurrentUserAccessor currentUserAccessor;
 
-    public MyService(CurrentUserAccessor currentUser) {
-        this.currentUser = currentUser;
+    public MyService(CurrentUserAccessor currentUserAccessor) {
+        this.currentUserAccessor = currentUserAccessor;
     }
 
     public void doSomething() {
-        Long uid = currentUser.currentUserId();
-        AuthenticatedUser u = currentUser.currentUser(); // 无已认证用户时抛 IllegalStateException
-        String unionId = u.getUnionId();
-        Integer roleLevel = u.getUserType();
+        AuthenticatedUser user = currentUserAccessor.currentUser();
+        Long userId = user.getUserId();
+        String unionId = user.getUnionId();
     }
 }
 ```
 
-方法级鉴权可直接用 Spring Security 注解(配合 `@EnableMethodSecurity`):
+方法级鉴权:
 
 ```java
 @PreAuthorize("hasRole('SUPER_ADMIN')")
-public void manageRbac() { ... }
+public void manageSystem() {
+}
 ```
 
----
+## 异常处理建议
 
-## 六、异常处理建议
+本 starter 不注册全局异常处理器,避免和业务系统自己的 `@RestControllerAdvice` 冲突。建议业务系统添加:
 
-- 登录/身份校验失败抛 `com.lightflow.auth.exception.AuthenticationFailedException`(运行时异常)。
-- 切号准入不足抛 Spring Security 的 `AccessDeniedException`。
+```java
+@ExceptionHandler(AuthenticationFailedException.class)
+@ResponseStatus(HttpStatus.UNAUTHORIZED)
+public ApiResponse<Void> handleAuthFailed(AuthenticationFailedException ex) {
+    return new ApiResponse<>(401, null, ex.getMessage());
+}
 
-库**不注册**全局异常处理器(避免和你已有的 `@RestControllerAdvice` 冲突)。建议在你的全局处理器里
-把 `AuthenticationFailedException` 映射成 401、把 `AccessDeniedException` 映射成 403,返回你系统统一的
-JSON 壳。
+@ExceptionHandler(AccessDeniedException.class)
+@ResponseStatus(HttpStatus.FORBIDDEN)
+public ApiResponse<Void> handleAccessDenied(AccessDeniedException ex) {
+    return new ApiResponse<>(403, null, "当前账号无权限执行该操作");
+}
+```
 
----
+## 发版流程
 
-## 七、开箱即用 vs 接生产用户体系
+```bash
+mvn test
+git status
+git add .
+git commit -m "release: prepare v0.1.0"
+git tag v0.1.0
+git push origin HEAD
+git push origin v0.1.0
+```
 
-| 场景 | 你要做的 |
-| --- | --- |
-| 先跑通飞书登录(demo / 内部工具) | 只配 `app.auth.feishu.*` + `app.auth.jwt.secret`,挂好过滤器。用默认 `UserProfileProvider`(信任飞书)、不提供 `AuthorityProvider`(全员普通用户) |
-| 接自己的用户表 + 权限模型 | 额外实现 `UserProfileProvider`(校验/补 userId)和 `AuthorityProvider`(解析角色权限) |
+然后打开:
+
+```text
+https://jitpack.io/#<github-owner>/feishu-auth-spring-boot-starter/v0.1.0
+```
+
+第一次有新系统拉取依赖时,JitPack 会按 tag 构建并缓存 Jar。
+
+## 安全注意
+
+- 不要把飞书 `app-secret`、数据库密码、JWT `secret` 提交到 GitHub。
+- 生产 JWT 密钥建议每个环境独立配置,至少 32 字节。
+- 如果旧仓库里已经提交过真实密钥,按泄露处理:轮换飞书应用密钥、数据库密码和 JWT 密钥。
+- 私有包如果不用 JitPack 私库,也可以走 GitHub Packages,但 Maven 使用方需要配置 GitHub PAT。
