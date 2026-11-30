@@ -23,10 +23,10 @@ feishu-auth-spring-boot-starter
 JitPack 要求仓库根目录能直接构建 Maven 项目,所以不要把整个 LightFlow 大仓直接丢给 JitPack。最佳做法是:
 
 ```bash
-git remote set-url origin https://github.com/<github-owner>/feishu-auth-spring-boot-starter.git
+git remote set-url origin https://github.com/czhang31795/feishu-auth-spring-boot-starter.git
 git push -u origin HEAD
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 如果 GitHub owner 不是 `czhang31795`,同步改一下 `pom.xml` 里的 `url` / `scm` 元信息即可。依赖坐标以
@@ -49,9 +49,9 @@ JitPack 生成的 GitHub 坐标为准。
 
 ```xml
 <dependency>
-  <groupId>com.github.<github-owner></groupId>
+  <groupId>com.github.czhang31795</groupId>
   <artifactId>feishu-auth-spring-boot-starter</artifactId>
-  <version>v0.1.0</version>
+  <version>v0.2.0</version>
 </dependency>
 ```
 
@@ -72,7 +72,7 @@ app:
     feishu:
       app-id: ${FEISHU_APP_ID}
       app-secret: ${FEISHU_APP_SECRET}
-      # 飞书后台配置的 OAuth 回调地址,通常是前端登录页或前端根地址。
+      # 飞书后台配置的 OAuth 回调地址,必须完整到前端 callback 路由,并和飞书后台完全一致。
       redirect-uri: ${FEISHU_REDIRECT_URI}
 ```
 
@@ -80,6 +80,19 @@ app:
 
 - `app.auth.jwt.*`
 - `app.auth.feishu.*`
+
+飞书登录默认使用 OAuth v2:
+
+| 配置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `app.auth.feishu.authorize-base-url` | `https://accounts.feishu.cn/open-apis` | 前端跳转授权页域名 |
+| `app.auth.feishu.authorize-path` | `/authen/v1/authorize` | 授权页路径 |
+| `app.auth.feishu.base-url` | `https://open.feishu.cn/open-apis` | 服务端 OpenAPI 域名 |
+| `app.auth.feishu.oauth-token-path` | `/authen/v2/oauth/token` | code 换 user access token |
+| `app.auth.feishu.user-info-path` | `/authen/v1/user_info` | user access token 换用户资料 |
+
+旧的 `tenantAccessTokenPath` / `oidcAccessTokenPath` 配置已经移除;飞书 OAuth v2 登录不再需要先取
+`tenant_access_token`。
 
 ## SecurityConfig
 
@@ -288,9 +301,17 @@ public void manageSystem() {
 }
 ```
 
-## 异常处理建议
+## 默认异常处理
 
-本 starter 不注册全局异常处理器,避免和业务系统自己的 `@RestControllerAdvice` 冲突。建议业务系统添加:
+本 starter 会给库内 `AuthController` 注册默认异常映射,只作用于登录相关接口,不会抢业务系统其它接口的
+`@RestControllerAdvice`:
+
+- 飞书 OpenAPI / 配置问题:HTTP 502,返回 `{code:502,msg:"..."}`
+- 用户未登记、飞书资料不完整、切号参数错误:HTTP 401,返回 `{code:401,msg:"..."}`
+- 切号无权限:HTTP 403,返回 `{code:403,msg:"当前账号无权限执行该操作"}`
+
+如果业务系统已有自己的返回格式,注册同类型 `AuthExceptionHandler` Bean 或覆盖 `AuthController` 即可替换。
+自定义示例:
 
 ```java
 @ExceptionHandler(AuthenticationFailedException.class)
@@ -312,16 +333,16 @@ public ApiResponse<Void> handleAccessDenied(AccessDeniedException ex) {
 mvn test
 git status
 git add .
-git commit -m "release: prepare v0.1.0"
-git tag v0.1.0
+git commit -m "release: prepare v0.2.0"
+git tag v0.2.0
 git push origin HEAD
-git push origin v0.1.0
+git push origin v0.2.0
 ```
 
 然后打开:
 
 ```text
-https://jitpack.io/#<github-owner>/feishu-auth-spring-boot-starter/v0.1.0
+https://jitpack.io/#czhang31795/feishu-auth-spring-boot-starter/v0.2.0
 ```
 
 第一次有新系统拉取依赖时,JitPack 会按 tag 构建并缓存 Jar。

@@ -19,4 +19,8 @@ public record ApiResponse<T>(int code, T data, String msg) {
     public static ApiResponse<Void> error(String msg) {
         return new ApiResponse<>(500, null, msg);
     }
+
+    public static ApiResponse<Void> failure(int code, String msg) {
+        return new ApiResponse<>(code, null, msg);
+    }
 }

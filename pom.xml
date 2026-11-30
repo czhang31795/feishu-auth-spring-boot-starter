@@ -17,7 +17,7 @@
     -->
     <groupId>com.xy</groupId>
     <artifactId>feishu-auth-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <name>feishu-auth-spring-boot-starter</name>
     <description>飞书登录 + JWT + 三角色 RBAC 的可复用 Spring Boot Starter</description>
     <url>https://github.com/czhang31795/feishu-auth-spring-boot-starter</url>

@@ -15,6 +15,7 @@ import com.lightflow.auth.user.DefaultUserProfileProvider;
 import com.lightflow.auth.user.UserAttributeProvider;
 import com.lightflow.auth.user.UserProfileProvider;
 import com.lightflow.auth.web.AuthController;
+import com.lightflow.auth.web.AuthExceptionHandler;
 import com.lightflow.auth.web.FeishuAuthorizeController;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -40,6 +41,7 @@ import org.springframework.web.client.RestTemplate;
  *   Web 层(仅 Web 应用):
  *     - AuthController:/fsLogin、/getFsInfo、/dev/switchUserByUnionId
  *     - FeishuAuthorizeController:/fs/get_authorizeUrl_v1
+ *     - AuthExceptionHandler:库内登录接口默认异常映射
  *
  * 注意:本类只注册 Bean,不替使用方配置 SecurityFilterChain——放行哪些路径、过滤器挂载顺序
  * 各系统差异大,由使用方自己的 SecurityConfig 决定(把 JwtAuthenticationFilter 加到链上即可)。
@@ -117,5 +119,12 @@ public class AuthAutoConfiguration {
     public FeishuAuthorizeController feishuAuthorizeController(
             ObjectProvider<FeishuProperties> feishuPropertiesProvider) {
         return new FeishuAuthorizeController(feishuPropertiesProvider);
+    }
+
+    @Bean
+    @ConditionalOnWebApplication
+    @ConditionalOnMissingBean
+    public AuthExceptionHandler authExceptionHandler() {
+        return new AuthExceptionHandler();
     }
 }

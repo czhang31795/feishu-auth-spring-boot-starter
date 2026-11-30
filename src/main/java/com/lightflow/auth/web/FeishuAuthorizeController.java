@@ -25,13 +25,14 @@ public class FeishuAuthorizeController {
 
     public FeishuAuthorizeController(ObjectProvider<FeishuProperties> feishuPropertiesProvider) {
         // 切片测试可能不装 @ConfigurationProperties bean,这里回退默认值更稳。
-        this.feishuProperties = feishuPropertiesProvider.getIfAvailable(FeishuProperties::new);
+        FeishuProperties properties = feishuPropertiesProvider.getIfAvailable();
+        this.feishuProperties = properties == null ? new FeishuProperties() : properties;
     }
 
     /** 返回飞书授权地址(沿用旧接口名,前端登录调用点零改动)。 */
     @GetMapping("/get_authorizeUrl_v1")
     public ApiResponse<String> getAuthorizeUrlV1() {
-        String authorizeUrl = feishuProperties.getBaseUrl()
+        String authorizeUrl = feishuProperties.getAuthorizeBaseUrl()
                 + feishuProperties.getAuthorizePath()
                 + "?app_id=" + feishuProperties.getAppId()
                 + "&redirect_uri=" + URLEncoder.encode(feishuProperties.getRedirectUri(), StandardCharsets.UTF_8);

@@ -12,17 +12,20 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "app.auth.feishu")
 public class FeishuProperties {
 
+    /** 飞书 OpenAPI 域名,用于服务端换 token 和读取 user_info。 */
     private String baseUrl = "https://open.feishu.cn/open-apis";
-    private String tenantAccessTokenPath = "/auth/v3/tenant_access_token/internal";
-    private String oidcAccessTokenPath = "/authen/v1/oidc/access_token";
+    /** 飞书登录授权页域名,与 OpenAPI 域名不同。 */
+    private String authorizeBaseUrl = "https://accounts.feishu.cn/open-apis";
+    /** OAuth v2:code 换 user access token。 */
+    private String oauthTokenPath = "/authen/v2/oauth/token";
     private String userInfoPath = "/authen/v1/user_info";
     /** 飞书授权页路径,用于拼前端跳转的授权 URL */
-    private String authorizePath = "/authen/v1/index";
+    private String authorizePath = "/authen/v1/authorize";
 
     private String appId = "replace-me";
     private String appSecret = "replace-me";
-    /** OAuth 回调地址,前端拿到 code 后回到这里 */
-    private String redirectUri = "http://127.0.0.1:5173";
+    /** OAuth 回调地址,必须和飞书后台配置完全一致,一般是前端 callback 路由。 */
+    private String redirectUri = "http://127.0.0.1:5173/auth/feishu/callback";
 
     public String getBaseUrl() {
         return baseUrl;
@@ -32,20 +35,20 @@ public class FeishuProperties {
         this.baseUrl = baseUrl;
     }
 
-    public String getTenantAccessTokenPath() {
-        return tenantAccessTokenPath;
+    public String getAuthorizeBaseUrl() {
+        return authorizeBaseUrl;
     }
 
-    public void setTenantAccessTokenPath(String tenantAccessTokenPath) {
-        this.tenantAccessTokenPath = tenantAccessTokenPath;
+    public void setAuthorizeBaseUrl(String authorizeBaseUrl) {
+        this.authorizeBaseUrl = authorizeBaseUrl;
     }
 
-    public String getOidcAccessTokenPath() {
-        return oidcAccessTokenPath;
+    public String getOauthTokenPath() {
+        return oauthTokenPath;
     }
 
-    public void setOidcAccessTokenPath(String oidcAccessTokenPath) {
-        this.oidcAccessTokenPath = oidcAccessTokenPath;
+    public void setOauthTokenPath(String oauthTokenPath) {
+        this.oauthTokenPath = oauthTokenPath;
     }
 
     public String getUserInfoPath() {
